@@ -334,7 +334,6 @@
       #musicVolume:focus-visible { outline: 3px solid var(--gold-soft); outline-offset: 2px; }
       #musicValue { min-width: 2.9em; text-align: right; font-variant-numeric: tabular-nums; }
 
-      .confetti-piece { position: fixed; z-index: 35; pointer-events: none; border-radius: 2px; }
 
       /* ---------- two-person progress ---------- */
       .progress {
@@ -673,6 +672,15 @@
         box-shadow: 0 0 0 100vmax rgba(3,18,15,.72), 0 26px 60px rgba(0,0,0,.6);
       }
       #quiz[hidden] { display: none !important; }
+
+      /* ---------- v9: lighter on phones, so iOS does not kill and reload the page ---------- */
+      #handover:not(.show) .ho-star { animation: none; }
+      @media (max-width: 699px), (pointer: coarse) {
+        .star, .bulb-wrap, .bulb, .tree .orn { animation: none; }
+        .star { opacity: 0.6; }
+        .tree, .moon, #giftBtn svg, #handover .ho-star { filter: none; }
+        .option, #soundBtn { -webkit-backdrop-filter: none; backdrop-filter: none; }
+      }
     </style>
   </head>
   <body data-stage="intro">
@@ -1095,7 +1103,7 @@
         }
         function annotate(root) {
           var host = root.nodeType === 1 ? root : root.parentElement;
-          if (!host || host.closest(".zy-text, script, style, .confetti-piece, #snow")) return;
+          if (!host || host.closest(".zy-text, script, style, #snow")) return;
           var found = [];
           if (root.nodeType === 3) found.push(root);
           else {
@@ -1181,7 +1189,11 @@
           }
         }
         sizeCanvas();
-        window.addEventListener("resize", sizeCanvas);
+        window.addEventListener("resize", function () {
+          // phone toolbars sliding in and out change only the height a little: keep the canvas
+          if (window.innerWidth === W && Math.abs(window.innerHeight - H) < 160) return;
+          sizeCanvas();
+        });
         var tick = 0;
         function drawSnow() {
           tick += 0.008;
@@ -1199,6 +1211,7 @@
             ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
             ctx.fill();
           }
+          drawConfetti();
           ctx.globalAlpha = 1;
           requestAnimationFrame(drawSnow);
         }
@@ -1427,6 +1440,7 @@
           if (welcome.classList.contains("gone")) return;
           welcome.classList.add("gone");
           replayEntrance();
+          resumeProgress();
         }
         welcome.addEventListener("click", function () {
           startMusic(); // created inside the tap, so mobile browsers allow sound
@@ -1449,37 +1463,44 @@
 
         /* ---------- confetti ---------- */
         var confettiColors = ["#e0524d", "#f2c14e", "#7fd6a8", "#fff6e3", "#ffb3a7", "#7ab8e8"];
+        // drawn on the snow canvas: one element per piece was too heavy for phones
+        var confetti = [];
         function confettiBurst(count) {
           if (reduced) return;
-          if (window.innerWidth < 700) count = Math.min(count, 55);
-          var cx = window.innerWidth / 2;
-          var cy = window.innerHeight * 0.38;
+          if (W < 700) count = Math.min(count, 55);
           for (var j = 0; j < count; j++) {
-            var piece = document.createElement("div");
-            piece.className = "confetti-piece";
-            var w = 6 + Math.random() * 7;
-            piece.style.width = w + "px";
-            piece.style.height = (Math.random() < 0.4 ? w : w * 0.45) + "px";
-            if (Math.random() < 0.3) piece.style.borderRadius = "50%";
-            piece.style.background = confettiColors[j % confettiColors.length];
-            piece.style.left = cx + "px";
-            piece.style.top = cy + "px";
-            document.body.appendChild(piece);
             var angle = Math.random() * Math.PI * 2;
-            var dist = 130 + Math.random() * Math.min(430, window.innerWidth * 0.46);
-            var dx = Math.cos(angle) * dist;
-            var dy = Math.sin(angle) * dist * 0.62 + 260 + Math.random() * 240;
-            var rot = (Math.random() * 720 - 360).toFixed(0);
-            var anim = piece.animate(
-              [
-                { transform: "translate(-50%,-50%) rotate(0deg)", opacity: 1 },
-                { transform: "translate(calc(-50% + " + (dx * 0.75).toFixed(0) + "px), calc(-50% + " + (dy * 0.32 - 90).toFixed(0) + "px)) rotate(" + (rot / 2) + "deg)", opacity: 1, offset: 0.42 },
-                { transform: "translate(calc(-50% + " + dx.toFixed(0) + "px), calc(-50% + " + dy.toFixed(0) + "px)) rotate(" + rot + "deg)", opacity: 0 }
-              ],
-              { duration: 2100 + Math.random() * 1300, easing: "cubic-bezier(0.15, 0.6, 0.4, 1)" }
-            );
-            (function (el, a) { a.onfinish = function () { el.remove(); }; })(piece, anim);
+            var dist = 130 + Math.random() * Math.min(430, W * 0.46);
+            var w = 6 + Math.random() * 7;
+            confetti.push({
+              w: w, h: Math.random() < 0.4 ? w : w * 0.45, round: Math.random() < 0.3,
+              color: confettiColors[j % confettiColors.length],
+              dx: Math.cos(angle) * dist,
+              dy: Math.sin(angle) * dist * 0.62 + 260 + Math.random() * 240,
+              rot: (Math.random() * 4 - 2) * Math.PI,
+              start: performance.now(), life: 2100 + Math.random() * 1300
+            });
           }
+        }
+        function drawConfetti() {
+          var now = performance.now();
+          confetti = confetti.filter(function (p) { return now - p.start < p.life; });
+          confetti.forEach(function (p) {
+            var t = 1 - Math.pow(1 - Math.max(0, now - p.start) / p.life, 2.2); // fast, then slow
+            var a = Math.min(1, t / 0.42), b = Math.max(0, (t - 0.42) / 0.58); // burst up, then fall
+            var midY = p.dy * 0.32 - 90;
+            ctx.save();
+            ctx.globalAlpha = 1 - b;
+            ctx.fillStyle = p.color;
+            ctx.translate(W / 2 + p.dx * (0.75 * a + 0.25 * b), H * 0.38 + midY * a + (p.dy - midY) * b);
+            ctx.rotate(p.rot * (a + b) / 2);
+            if (p.round) {
+              ctx.beginPath();
+              ctx.ellipse(0, 0, p.w / 2, p.h / 2, 0, 0, Math.PI * 2);
+              ctx.fill();
+            } else ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+            ctx.restore();
+          });
         }
 
         /* ---------- game flow: 安安 first, then 言言 ---------- */
@@ -1677,16 +1698,36 @@
             showFinale();
             return;
           }
-          playHandover("安安猜完了，現在輪到言言猜禮物囉", function () {
-            person = 1;
-            resetOptions();
-            setPersonTexts();
-            introSubtitle();
-            updateProgress("playing");
-            showStage("intro");
-            replayEntrance();
-          });
+          saveProgress("guess2");
+          playHandover("安安猜完了，現在輪到言言猜禮物囉", startSecondPerson);
         });
+        function startSecondPerson() {
+          person = 1;
+          resetOptions();
+          setPersonTexts();
+          introSubtitle();
+          updateProgress("playing");
+          showStage("intro");
+          replayEntrance();
+        }
+
+        /* ---------- remember the place, in case the phone reloads the page ---------- */
+        function saveProgress(step) {
+          try {
+            if (step) sessionStorage.setItem("giftProgress", JSON.stringify({ step: step, at: Date.now() }));
+            else sessionStorage.removeItem("giftProgress");
+          } catch (e) { /* storage blocked: the game still works */ }
+        }
+        function resumeProgress() {
+          var saved = null;
+          try { saved = JSON.parse(sessionStorage.getItem("giftProgress")); } catch (e) { /* start over */ }
+          if (!saved || Date.now() - saved.at > 30 * 60 * 1000) return;
+          if (saved.step === "guess2") startSecondPerson();
+          else if (saved.step === "finale") { person = 1; showFinale(); }
+          else if (saved.step === "scratch1") setupScratch(0);
+          else if (saved.step === "scratch2") setupScratch(1);
+          else if (saved.step === "quiz") { setupScratch(1); finishScratch(); }
+        }
 
         function playHandover(message, onSwitch) {
           popSound();
@@ -1706,6 +1747,7 @@
         }
 
         function showFinale() {
+          saveProgress("finale");
           updateProgress("finale");
           showStage("finale");
           fanfare();
@@ -1777,6 +1819,7 @@
 
         function setupScratch(i) {
           person = i;
+          saveProgress(i === 0 ? "scratch1" : "scratch2");
           var gift = secretGifts[i];
           scratchedCells = {};
           scratchDone = false;
@@ -1818,6 +1861,7 @@
           scratchSkipBtn.hidden = true;
           scratchNextBtn.hidden = person !== 0;
           if (person === 1) {
+            saveProgress("quiz");
             updateProgress("finale");
             quizTimer = setTimeout(function () { openQuiz(0); }, 3500); // enjoy the prize first
           }
@@ -1851,6 +1895,7 @@
         }
         function closeQuiz() {
           quiz.hidden = true;
+          saveProgress(null);
           quizAgainBtn.hidden = false;
           // wait a moment, so a double tap on 知道了！ cannot land on the restart button
           quizTimer = setTimeout(function () { replayBtn.hidden = false; }, 800);
@@ -1920,11 +1965,13 @@
           setupScratch(0);
         });
         scratchNextBtn.addEventListener("click", function () {
+          saveProgress("scratch2");
           playHandover("安安刮完了，現在輪到言言刮刮樂囉", function () { setupScratch(1); });
         });
 
         replayBtn.addEventListener("click", function () {
           clearTimeout(quizTimer);
+          saveProgress(null);
           popSound();
           person = 0;
           resetOptions();
