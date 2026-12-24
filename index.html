@@ -517,6 +517,49 @@
         *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
         .rise { opacity: 1; }
       }
+    
+      /* ---------- mobile fixes (2026-12-24) ---------- */
+      html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+      .options, .option, .option > * { min-width: 0; }
+      @media (max-width: 699px) {
+        main { max-width: 100%; padding: 96px 14px 96px; }
+        .progress { gap: 6px; margin-bottom: 12px; }
+        .progress .who { padding: 6px 12px; font-size: 0.92rem; letter-spacing: 0.06em; text-indent: 0; }
+        .progress .link { width: 18px; }
+        h1, body[data-stage="guess"] h1, body[data-stage="reveal"] h1 {
+          margin: 8px 0 0; white-space: normal; text-wrap: balance;
+          font-size: clamp(1.3rem, 6vw, 1.75rem); line-height: 1.5;
+        }
+        .stage { width: min(210px, 56vw); }
+        body[data-stage="guess"] .stage { width: min(118px, 32vw); }
+        .question { font-size: clamp(1.5rem, 7.2vw, 1.95rem); line-height: 1.45; padding: 0 4px; }
+        .question-sub { font-size: 0.98rem; line-height: 1.7; padding: 0 6px; }
+        .options { width: 100%; max-width: 100%; gap: 10px; margin-top: 16px; }
+        .option {
+          width: 100%; grid-template-columns: 52px minmax(0, 1fr);
+          column-gap: 12px; padding: 12px 14px; border-radius: 18px;
+        }
+        .option .icon { width: 52px; height: 52px; }
+        .option .icon svg { width: 36px; height: 36px; }
+        .option .label { font-size: 1.32rem; letter-spacing: 0.08em; }
+        .option .desc { font-size: 0.95rem; line-height: 1.75; overflow-wrap: anywhere; }
+        .ph { display: inline; }
+        .zy { padding-right: calc(max(0.5em, 10px) + 0.14em); }
+        .option .zy, .feedback .zy { margin-right: 0.02em; }
+        .feedback { width: 100%; max-width: 100%; font-size: 0.98rem; line-height: 1.8 !important; padding: 12px 14px; }
+        .subtitle { font-size: 1rem; line-height: 1.8; }
+        .reveal-title, .finale-title { font-size: clamp(1.55rem, 7.5vw, 2.1rem); line-height: 1.45; padding: 0 4px; }
+        .blessing { font-size: 1.05rem; line-height: 1.9; padding: 0 6px; }
+        .tree-left { left: -64px; opacity: 0.55; }
+        .tree-right { right: -64px; opacity: 0.55; }
+        .ground { height: 48px; opacity: 0.9; }
+        #soundBtn { top: 96px; right: 10px; width: 42px; height: 42px; min-height: 42px; }
+        #welcome { padding: 20px 16px; gap: 14px; }
+        #welcome .wl-icon { font-size: 3.6rem; }
+        #welcome .wl-title { font-size: clamp(1.25rem, 6vw, 1.7rem); line-height: 1.55; }
+        #welcome .wl-go { font-size: 1.08rem; padding: 13px 24px; line-height: 1.6; }
+        .cta { font-size: 1.05rem; padding: 14px 26px; max-width: 100%; }
+      }
     </style>
   </head>
   <body data-stage="intro">
@@ -582,7 +625,7 @@
         <label for="musicVolume">🎵 背景音樂</label>
         <span id="musicValue" aria-hidden="true">50%</span>
       </div>
-      <input id="musicVolume" type="range" min="0" max="100" step="5" value="50" />
+      <input id="musicVolume" type="range" min="0" max="100" step="5" value="80" />
       <button id="muteBtn" type="button">關掉全部聲音</button>
     </div>
 
@@ -1176,14 +1219,14 @@
             events.push({ at: at * sec, freq: noteFreq(n), dur: dur, vol: vol, type: type });
           }
           each(song.melody, function (n, len) {
-            add(beat, n, Math.max(0.5, len * sec * 1.3), 0.2, "triangle");
+            add(beat, n, Math.max(0.5, len * sec * 1.3), 0.3, "triangle");
             add(beat, n.slice(0, -1) + (Number(n.slice(-1)) + 1), 0.45, 0.05, "sine");
           });
           var length = beat * sec;
           beat = song.pickup;
           each(song.chords, function (c, len) {
             var notes = chordNotes[c];
-            add(beat, notes[0], 0.9, 0.13, "triangle");
+            add(beat, notes[0], 0.9, 0.16, "triangle");
             for (var k = 1; k < len; k++) {
               add(beat + k, notes[1], 0.4, 0.045, "sine");
               add(beat + k, notes[2], 0.4, 0.045, "sine");
@@ -1197,7 +1240,7 @@
         var musicGain = null, duckGain = null;
         var songIndex = 0, currentSong = null, songStart = 0, nextEvent = 0;
         try {
-          var savedVolume = localStorage.getItem("musicVolume");
+          var savedVolume = localStorage.getItem("musicVolumeV2");
           if (savedVolume !== null) musicVolume.value = savedVolume;
         } catch (e) { /* storage blocked: keep the default */ }
 
@@ -1207,7 +1250,7 @@
         }
         musicVolume.addEventListener("input", function () {
           applyMusicVolume();
-          try { localStorage.setItem("musicVolume", musicVolume.value); } catch (e) { /* ignore */ }
+          try { localStorage.setItem("musicVolumeV2", musicVolume.value); } catch (e) { /* ignore */ }
         });
         applyMusicVolume();
 
@@ -1227,7 +1270,14 @@
         }
         function startMusic() {
           var ac = ensureAudio();
-          if (!ac || musicGain) return;
+          if (!ac) return;
+          if (musicGain) {
+            if (ac.state !== "running") ac.resume();
+            if (currentSong && songStart + currentSong.length < ac.currentTime) {
+              songStart = ac.currentTime + 0.15; nextEvent = 0;
+            }
+            return;
+          }
           duckGain = ac.createGain();
           duckGain.connect(ac.destination);
           musicGain = ac.createGain();
@@ -1254,18 +1304,17 @@
           welcome.classList.add("gone");
           replayEntrance();
         }
-        welcome.addEventListener("click", function () { closeWelcome(); chimeSound(); });
-        startMusic();
-        if (!audioCtx || audioCtx.state === "running") closeWelcome();
-        else audioCtx.addEventListener("statechange", function () {
-          if (audioCtx.state === "running") closeWelcome();
+        welcome.addEventListener("click", function () {
+          startMusic(); // created inside the tap, so mobile browsers allow sound
+          if (audioCtx && audioCtx.state !== "running") audioCtx.resume();
+          closeWelcome(); chimeSound();
         });
         // tap sound for places that have no sound of their own
         function chimeSound() { tone(1318.5, 0, 0.35, 0.1, "sine"); tone(1975.5, 0.07, 0.45, 0.07, "sine"); }
         document.addEventListener("click", function (e) {
           if (!e.target.closest("button, #musicBar, #scratchCanvas")) chimeSound();
         });
-        ["pointerup", "click", "keydown"].forEach(function (type) {
+        ["pointerdown", "touchend", "click", "keydown"].forEach(function (type) {
           document.addEventListener(type, startMusic);
         });
         document.addEventListener("visibilitychange", function () {
