@@ -1817,7 +1817,6 @@
           scratchStatus.textContent = "哇！" + name() + "刮到了「" + secretGifts[person].name + "」！";
           scratchSkipBtn.hidden = true;
           scratchNextBtn.hidden = person !== 0;
-          replayBtn.hidden = person !== 1;
           if (person === 1) {
             updateProgress("finale");
             quizTimer = setTimeout(function () { openQuiz(0); }, 3500); // enjoy the prize first
@@ -1846,12 +1845,15 @@
           clearTimeout(quizTimer);
           if (!quiz.hidden) return;
           quiz.hidden = false;
+          replayBtn.hidden = true; // taps beside the quiz must not restart the game
           showQuizStep(step);
           popSound();
         }
         function closeQuiz() {
           quiz.hidden = true;
           quizAgainBtn.hidden = false;
+          // wait a moment, so a double tap on 知道了！ cannot land on the restart button
+          quizTimer = setTimeout(function () { replayBtn.hidden = false; }, 800);
         }
         quizBtn.addEventListener("click", function () {
           if (quizStep === 2) { popSound(); closeQuiz(); return; }
