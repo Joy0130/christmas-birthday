@@ -631,6 +631,40 @@
         .quiz-card .quiz-q { font-size: 1.3rem; line-height: 2.05; }
         #quizEnd { font-size: 1.35rem; line-height: 2; }
       }
+    
+      /* ---------- mobile v4: feedback hint must wrap inside the screen ---------- */
+      @media (max-width: 699px) {
+        .feedback {
+          display: block !important;
+          width: 100% !important; max-width: 100% !important;
+          box-sizing: border-box;
+          text-align: center;
+          overflow-wrap: anywhere;
+          word-break: break-word;
+          white-space: normal;
+        }
+        .feedback > *, .feedback .zy-text {
+          max-width: 100%; min-width: 0;
+          overflow-wrap: anywhere; white-space: normal;
+        }
+        /* same flex-shrink trap in other centred rows */
+        .cta, .btn-ghost, .contents-chips, .reveal-actions, .finale-names, .progress {
+          max-width: 100%; min-width: 0; flex-wrap: wrap;
+        }
+        .cta > *, .btn-ghost > * { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+      }
+    
+      /* ---------- v5: make the light-tone dot (˙) clearly visible ---------- */
+      .zy-dot {
+        display: block; width: 1em; height: 0.62em; line-height: 0.62;
+        text-align: center; font-size: 1.9em; font-weight: 900;
+        margin-bottom: 0.02em;
+      }
+      @media (max-width: 699px) {
+        /* keep 我是依潔姑姑～～ on one line */
+        #welcome .wl-title { font-size: clamp(1.3rem, 6.1vw, 1.68rem); }
+        #welcome .zy { padding-right: calc(max(0.6em, 12px) + 0.3em); margin-right: 0.04em; }
+      }
     </style>
   </head>
   <body data-stage="intro">
