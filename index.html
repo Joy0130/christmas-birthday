@@ -665,6 +665,14 @@
         #welcome .wl-title { font-size: clamp(1.3rem, 6.1vw, 1.68rem); }
         #welcome .zy { padding-right: calc(max(0.6em, 12px) + 0.3em); margin-right: 0.04em; }
       }
+    
+      /* ---------- v8: quiz as plain overlay, not native dialog ---------- */
+      #quiz {
+        position: fixed; inset: 0; margin: auto; z-index: 60;
+        height: fit-content; box-sizing: border-box;
+        box-shadow: 0 0 0 100vmax rgba(3,18,15,.72), 0 26px 60px rgba(0,0,0,.6);
+      }
+      #quiz[hidden] { display: none !important; }
     </style>
   </head>
   <body data-stage="intro">
@@ -984,7 +992,7 @@
       </section>
 
       <!-- math quiz: opens after 言言 finishes scratching; no answers on purpose -->
-      <dialog id="quiz" aria-labelledby="quizTitle">
+      <div id="quiz" role="dialog" aria-modal="true" aria-labelledby="quizTitle" hidden>
         <h2 id="quizTitle">姑姑的數學挑戰</h2>
         <div class="quiz-card" id="quizA">
           <p class="quiz-who">第一題：安安回答</p>
@@ -996,7 +1004,7 @@
         </div>
         <p id="quizEnd" hidden><span class="ph">請安安跟言言</span><span class="ph">下次帶著答案，</span><span class="ph">來找姑姑領禮物！🎁</span></p>
         <button class="cta" id="quizBtn" type="button">換言言的題目</button>
-      </dialog>
+      </div>
     </main>
 
     <canvas id="snow" aria-hidden="true"></canvas>
@@ -1232,6 +1240,7 @@
           gain.gain.linearRampToValueAtTime(vol, t + 0.015);
           gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
           osc.connect(gain).connect(output);
+          osc.onended = function () { osc.disconnect(); gain.disconnect(); };
           osc.start(t);
           osc.stop(t + dur + 0.05);
         }
@@ -1835,17 +1844,21 @@
         }
         function openQuiz(step) {
           clearTimeout(quizTimer);
-          if (quiz.open) return;
-          quiz.showModal();
+          if (!quiz.hidden) return;
+          quiz.hidden = false;
           showQuizStep(step);
           popSound();
         }
+        function closeQuiz() {
+          quiz.hidden = true;
+          quizAgainBtn.hidden = false;
+        }
         quizBtn.addEventListener("click", function () {
-          if (quizStep === 2) { popSound(); quiz.close(); return; }
+          if (quizStep === 2) { popSound(); closeQuiz(); return; }
           showQuizStep(quizStep + 1);
           if (quizStep === 2) { fanfare(); } else popSound();
         });
-        quiz.addEventListener("close", function () { quizAgainBtn.hidden = false; });
+        
         quizAgainBtn.addEventListener("click", function () { openQuiz(2); });
 
         function canvasPoint(e) {
