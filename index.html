@@ -560,6 +560,33 @@
         #welcome .wl-go { font-size: 1.08rem; padding: 13px 24px; line-height: 1.6; }
         .cta { font-size: 1.05rem; padding: 14px 26px; max-width: 100%; }
       }
+    
+      /* ---------- mobile fixes v2: Safari overflow + playing indicator ---------- */
+      #soundBtn.playing { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(242,193,78,.35), 0 0 18px rgba(242,193,78,.55); color: var(--gold-soft); }
+      @media (max-width: 699px) {
+        #welcome > * { max-width: 100%; min-width: 0; }
+        #welcome .wl-title {
+          width: 100%; max-width: 24rem; margin: 0 auto;
+          font-size: clamp(1.2rem, 5.8vw, 1.55rem); line-height: 1.6;
+          overflow-wrap: anywhere; text-wrap: wrap;
+        }
+        #welcome .wl-go { width: auto; max-width: 100%; }
+        .ph { display: inline !important; }
+        .zy-text { overflow-wrap: anywhere; }
+        main > *, .panel, .panel > * { max-width: 100%; min-width: 0; }
+        .question, .reveal-title, .finale-title, .gift-contents, .blessing {
+          margin-left: 0 !important; margin-right: 0 !important;
+          max-width: 100% !important; padding-left: 2px; padding-right: 2px;
+          overflow-wrap: anywhere;
+        }
+        h1, h2, p, .subtitle, .feedback, .question-sub { max-width: 100%; overflow-wrap: anywhere; }
+        .progress { flex-wrap: wrap; }
+        .reveal-photo-wrap, .finale-photo-wrap { width: min(430px, 100%); }
+        .scratch-card { width: min(440px, 100%); }
+        #quiz { width: calc(100vw - 20px); }
+        .reveal-actions, .finale-names { max-width: 100%; }
+        .btn-ghost, .cta { max-width: 100%; white-space: normal; }
+      }
     </style>
   </head>
   <body data-stage="intro">
@@ -613,8 +640,8 @@
     <!-- welcome cover, skipped when the browser allows music right away -->
     <button id="welcome" type="button">
       <span class="wl-icon" aria-hidden="true">🎄</span>
-      <span class="wl-title"><span class="ph">Hi 安安 Hi 言言</span> <span class="ph">我是依潔姑姑～～</span></span>
-      <span class="wl-title"><span class="ph">來揭曉你們的</span><span class="ph">生日禮物和</span><span class="ph">聖誕禮物吧！</span></span>
+      <span class="wl-title"><span class="ph">Hi 安安 Hi 言言</span><br /><span class="ph">我是依潔姑姑～～</span></span>
+      <span class="wl-title"><span class="ph">來揭曉你們的</span><br /><span class="ph">生日禮物和</span><span class="ph">聖誕禮物吧！</span></span>
       <span class="wl-go"><span class="ph">點一下，進來玩</span> <span class="ph"><span class="ph">(記得開</span><span class="ph">聲音喔～) 🎵</span></span></span>
     </button>
 
@@ -1096,10 +1123,19 @@
         var audioCtx = null;
         function ensureAudio() {
           if (!soundOn) return null;
+          try {
+            if (navigator.audioSession) navigator.audioSession.type = "playback";
+          } catch (e) { /* older Safari: silent switch still applies */ }
           if (!audioCtx) {
             var AC = window.AudioContext || window.webkitAudioContext;
             if (!AC) return null;
             audioCtx = new AC();
+            // unlock iOS audio inside the user's tap
+            var buffer = audioCtx.createBuffer(1, 1, 22050);
+            var source = audioCtx.createBufferSource();
+            source.buffer = buffer;
+            source.connect(audioCtx.destination);
+            source.start(0);
           }
           if (audioCtx.state !== "running") audioCtx.resume();
           return audioCtx;
@@ -1287,6 +1323,7 @@
           songStart = ac.currentTime + 0.15;
           scheduleMusic();
           setInterval(scheduleMusic, 200);
+          document.getElementById("soundBtn").classList.add("playing");
         }
         // turn the music down while a fanfare plays, so the tunes do not clash
         function duckMusic(seconds) {
